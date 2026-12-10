@@ -33,6 +33,9 @@ class Settings(BaseSettings):
     # así que este TTL es solo una red de seguridad — puede ser largo sin afectar frescura.
     catalog_cache_ttl_seconds: int = 3600
 
+    # Bearer token de la API JSON interna (/api/*) que usa Sofi. Vacío = API apagada.
+    api_token: str = ""
+
 
 @lru_cache
 def get_settings() -> Settings:

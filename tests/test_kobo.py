@@ -47,6 +47,7 @@ class KoboTests(unittest.TestCase):
         client.list_blobs.return_value = [SimpleNamespace(name='x/pub1.epub', size=1_234_567),
                                           SimpleNamespace(name='x/pub1pdf.pdf', size=45_000)]
         patch('app.kobo.main.get_storage_client', return_value=client).start()
+        patch('app.descargas.get_storage_client', return_value=client).start()
         self.addCleanup(patch.stopall)
         self.c = TestClient(kobo.app, raise_server_exceptions=False)
 

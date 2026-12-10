@@ -23,6 +23,7 @@ Abrir `http://localhost:8010`.
 | `BASE_URL` | `http://localhost:8010` en dev, `https://biblioteca.tudominio.com` en producción. Debe coincidir exactamente con un "Authorized redirect URI" (`{BASE_URL}/auth/callback`) en la consola de Google. |
 | `GOOGLE_APPLICATION_CREDENTIALS` | Ruta al `service_account.json` (nunca se commitea). |
 | `DATABASE_URL` / `PENDING_DIR` | SQLite local + staging de subidas pendientes. En Docker se sobreescriben para apuntar al volumen `/data`. |
+| `API_TOKEN` | Bearer token de la API JSON de solo lectura (`GET /api/libros?q=`, `GET /api/libros/<id>`) que usa Sofi por la red Docker `ai_brain` (`http://biblioteca:8000`). Vacío = API apagada. Generar con `python3 -c "import secrets; print(secrets.token_urlsafe(32))"`: también es alcanzable por el túnel de Cloudflare. |
 
 ## Seguridad de subidas y sesiones
 

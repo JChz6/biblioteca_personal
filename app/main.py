@@ -9,7 +9,7 @@ from app.bigquery.catalogo import get_catalogo
 from app.config import get_settings
 from app.security import FormSecurityMiddleware
 from app.db.session import init_db
-from app.routers import admin, auth, catalog, download, upload
+from app.routers import admin, api, auth, catalog, download, upload
 
 settings = get_settings()
 
@@ -49,3 +49,4 @@ app.include_router(catalog.router)
 app.include_router(download.router)
 app.include_router(upload.router)
 app.include_router(admin.router)
+app.include_router(api.router)

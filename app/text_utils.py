@@ -72,3 +72,9 @@ def initial_letter(name: str) -> str:
         return initial
     initial = alphabetical_key(initial).upper()
     return initial if len(initial) == 1 and "A" <= initial <= "Z" else "#"
+
+
+def fold(s: str | None) -> str:
+    """Minúsculas y sin acentos, para buscar sin importar cómo se escriba."""
+    s = unicodedata.normalize("NFKD", (s or "").casefold())
+    return "".join(c for c in s if not unicodedata.combining(c))

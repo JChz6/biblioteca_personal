@@ -11,7 +11,10 @@ services:
       - biblioteca_data:/data
       - ./service_account.json:/app/service_account.json:ro
     networks:
-      - biblioteca_net
+      biblioteca_net: {}
+      # Red de ai_brain: Sofi llama a la API en http://biblioteca:8000/api/...
+      ai_brain:
+        aliases: [biblioteca]
 
   # Servicio de solo lectura para el Kobo (kobo.tudominio.com). Misma imagen, otro
   # entrypoint: no monta login, subidas ni panel. Necesita KOBO_TOKEN en .env.
@@ -44,3 +47,6 @@ volumes:
 
 networks:
   biblioteca_net:
+  ai_brain:
+    external: true
+    name: ai_brain

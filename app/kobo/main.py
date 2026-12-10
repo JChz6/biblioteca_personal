@@ -16,9 +16,7 @@ import logging
 import math
 import re
 import time
-import unicodedata
 from collections import deque
-from datetime import timedelta
 from functools import lru_cache
 from html import escape
 from typing import Any, Literal
@@ -30,8 +28,10 @@ from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse,
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from app.bigquery.catalogo import agrupar_por_obra, get_by_id, get_catalogo, listar_catalogo, ordenar_grupos
+from app.bigquery.catalogo import get_catalogo
 from app.config import get_settings
+from app.descargas import (CONTENT_TYPES, blob_path, buscar_obras, content_disposition, extension,
+                             libro_descargable, url_firmada)
 from app.gcs.storage import get_storage_client, stream_blob
 from app.text_utils import alphabetical_key, initial_letter
 
@@ -58,19 +58,6 @@ class KoboSettings(BaseSettings):
 def get_kobo_settings() -> KoboSettings:
     return KoboSettings()
 
-
-# Orden = prioridad del botón dentro de cada obra (EPUB primero).
-CONTENT_TYPES = {
-    ".epub": "application/epub+zip",
-    ".kepub": "application/epub+zip",
-    ".pdf": "application/pdf",
-    ".cbz": "application/vnd.comicbook+zip",
-    ".cbr": "application/vnd.comicbook-rar",
-    ".mobi": "application/x-mobipocket-ebook",
-    ".txt": "text/plain",
-    ".rtf": "application/rtf",
-}
-_FORMAT_RANK = {ext.lstrip("."): i for i, ext in enumerate(CONTENT_TYPES)}
 
 SECURITY_HEADERS = {
     "Referrer-Policy": "no-referrer",
@@ -175,23 +162,6 @@ def _token_ok(token: str) -> bool:
 
 # --- Datos -----------------------------------------------------------------
 
-def _extension(libro: dict) -> str:
-    return (libro.get("extension") or "").lower()
-
-
-def _blob_path(uri_gcs: str) -> str:
-    return uri_gcs.replace(f"gs://{get_settings().gcs_bucket}/", "", 1)
-
-
-def ascii_filename(libro: dict) -> str:
-    """Nombre ASCII puro: el navegador del Kobo es viejo y no confiamos en filename*=UTF-8."""
-    base = f"{libro.get('nuevo_titulo') or 'libro'} - {libro.get('autor') or ''}".strip(" -")
-    base = unicodedata.normalize("NFKD", base).encode("ascii", "ignore").decode("ascii")
-    base = re.sub(r"[^A-Za-z0-9 .,()'_-]+", "", base)
-    base = re.sub(r"\s+", " ", base).strip(" .") or "libro"
-    return base[:120] + _extension(libro)
-
-
 _sizes: TTLCache = TTLCache(maxsize=1, ttl=1)
 
 
@@ -217,32 +187,6 @@ def _human_size(n: int | None) -> str:
     if n < 1_000_000:
         return f"{max(1, round(n / 1000))} KB"
     return f"{n / 1_000_000:.1f} MB".replace(".", ",")
-
-
-def _fold(s: str | None) -> str:
-    s = unicodedata.normalize("NFKD", (s or "").casefold())
-    return "".join(c for c in s if not unicodedata.combining(c))
-
-
-def _obras(q: str) -> list[dict[str, Any]]:
-    """Obras con al menos un formato legible en el Kobo, más recientes primero (igual que "Recientes" en la web)."""
-    rows = listar_catalogo(incluir_privados=True)
-    rows = [r for r in rows if r.get("uri_gcs") and _extension(r) in CONTENT_TYPES]
-    if q:
-        # Sin acentos ni mayúsculas: escribir "á" en el teclado del Kobo es lento.
-        needle = _fold(q)
-        rows = [r for r in rows if needle in _fold(r.get("nuevo_titulo")) or needle in _fold(r.get("autor"))]
-    grupos = ordenar_grupos(agrupar_por_obra(rows), "fecha")
-    for g in grupos:
-        g["formatos"].sort(key=lambda f: _FORMAT_RANK.get(f["extension"].lower(), 99))
-    return grupos
-
-
-def _libro_descargable(book_id: str) -> dict | None:
-    libro = get_by_id(book_id, incluir_privados=True)
-    if libro is None or not libro.get("uri_gcs") or _extension(libro) not in CONTENT_TYPES:
-        return None
-    return libro
 
 
 # --- HTML ------------------------------------------------------------------
@@ -315,7 +259,7 @@ def render_lista(grupos_todos: list[dict], letra: str, q: str, page: int) -> str
         botones = []
         for f in g["formatos"]:
             fila = por_id.get(f["id"], {})
-            tam = _human_size(sizes.get(_blob_path(fila.get("uri_gcs") or "")))
+            tam = _human_size(sizes.get(blob_path(fila.get("uri_gcs") or "")))
             etiqueta = f["extension"].upper() + (f" &middot; {tam}" if tam else "")
             botones.append(f'<a href="d/{escape(f["id"])}">Descargar {etiqueta}</a>')
         out.append(
@@ -348,33 +292,24 @@ def lista(token: str, request: Request) -> Response:
     params = request.query_params
     q = (params.get("q") or "").strip()[:100]
     letra = (params.get("l") or "").strip().upper()[:1]
-    return HTMLResponse(render_lista(_obras(q), letra, q, _parse_page(params.get("p"))))
+    return HTMLResponse(render_lista(buscar_obras(q), letra, q, _parse_page(params.get("p"))))
 
 
 @app.get("/k/{token}/d/{book_id}")
 def descargar(token: str, book_id: str) -> Response:
     if not _token_ok(token):
         return _not_found()
-    libro = _libro_descargable(book_id)
+    libro = libro_descargable(book_id)
     if libro is None:
         return _not_found()
-    bucket = get_storage_client().bucket(get_settings().gcs_bucket)
-    content_type = CONTENT_TYPES[_extension(libro)]
-    disposition = f'attachment; filename="{ascii_filename(libro)}"'
+    content_type = CONTENT_TYPES[extension(libro)]
     if get_kobo_settings().kobo_download_mode == "proxy":
-        blob = bucket.get_blob(_blob_path(libro["uri_gcs"]))
+        blob = get_storage_client().bucket(get_settings().gcs_bucket).get_blob(blob_path(libro["uri_gcs"]))
         if blob is None:
             return _not_found()
-        headers = {"Content-Disposition": disposition}
+        headers = {"Content-Disposition": content_disposition(libro)}
         if blob.size is not None:
             headers["Content-Length"] = str(blob.size)
         return StreamingResponse(stream_blob(libro["uri_gcs"]), media_type=content_type, headers=headers)
-    blob = bucket.blob(_blob_path(libro["uri_gcs"]))
-    url = blob.generate_signed_url(
-        version="v4",
-        expiration=timedelta(minutes=get_kobo_settings().kobo_signed_url_minutes),
-        method="GET",
-        response_disposition=disposition,
-        response_type=content_type,
-    )
+    url = url_firmada(libro, get_kobo_settings().kobo_signed_url_minutes)
     return RedirectResponse(url, status_code=302)
