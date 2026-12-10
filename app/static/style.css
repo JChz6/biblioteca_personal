@@ -644,10 +644,6 @@ textarea {
 .page-header h1 {
   font-size:44px;
 }
-.page-header-actions {
-  display:flex;
-  gap:12px;
-}
 .upload-form {
   display:flex;
   flex-direction:column;

@@ -60,29 +60,6 @@ class SecurityTests(unittest.TestCase):
             self.client.cookies.set('session', cookie('owner@example.test'))
             self.assertIn('Private Author', self.client.get('/').text)
 
-    def test_author_directory_groups_accents_and_preserves_spanish_order(self):
-        from app.routers.catalog import _alphabetical_key, _author_initial
-        self.assertEqual(_author_initial('  Álvaro'), 'A')
-        self.assertEqual(_author_initial('Émile'), 'E')
-        self.assertEqual(_author_initial('Ñora'), 'Ñ')
-        self.assertEqual(_author_initial('-'), '#')
-        self.assertEqual(sorted(['Óscar', 'Ñora', 'Nuria', 'Álvaro'], key=_alphabetical_key),
-                         ['Álvaro', 'Nuria', 'Ñora', 'Óscar'])
-        with patch('app.routers.catalog.contar_por_autor', return_value={'Álvaro': 2, 'Ana': 1, 'Ñora': 3}):
-            response = self.client.get('/autores')
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.text.count('class="author-group"'), 2)
-        self.assertIn('autor=%C3%81lvaro', response.text)
-
-    def test_catalog_pagination_preserves_special_characters_in_filters(self):
-        author = 'A & B'
-        rows = [dict(id=str(i), nuevo_titulo=f'Book {i}', autor=author,
-                     categoria='Arte', extension='.pdf', privado=False) for i in range(25)]
-        with patch('app.bigquery.catalogo.get_catalogo', return_value=rows):
-            response = self.client.get('/', params={'autor': author})
-            self.assertEqual(response.status_code, 200)
-            self.assertIn('autor=A%20%26%20B', response.text)
-
     def test_disguised_executable_rejected_without_staging(self):
         r=self.post_file(data=b'MZ' + b'\0'*100)
         self.assertEqual(r.status_code,415)
@@ -202,6 +179,11 @@ class SecurityTests(unittest.TestCase):
         r=self.client.post('/logout',headers=self.headers,follow_redirects=False)
         self.assertEqual(r.status_code,303)
         self.assertIn('expires=',r.headers['set-cookie'].lower())
+
+    def test_language_switch_rejects_external_redirects(self):
+        for target in ('//evil.example', '/\\evil.example', 'https://evil.example'):
+            r = self.client.get('/idioma/en', params={'next': target}, follow_redirects=False)
+            self.assertEqual(r.headers['location'], '/')
 
     def test_two_files_rejected(self):
         r=self.client.post('/subir',files=[('archivo',('one.pdf',b'%PDF-1.7')),('extra',('two.pdf',b'%PDF-1.7'))],

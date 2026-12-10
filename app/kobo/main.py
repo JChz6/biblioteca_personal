@@ -43,15 +43,16 @@ class KoboSettings(BaseSettings):
 
     # 32 bytes aleatorios como mínimo: 64 caracteres hex o 43 base64url.
     kobo_token: str = Field(min_length=43)
-    kobo_signed_url_minutes: int = Field(default=15, ge=1, le=60)
     # redirect: 302 a URL firmada de GCS (no pasa por el homelab).
     # proxy: el archivo pasa por este servicio y Cloudflare (por si el Kobo descarga mal desde Google).
     kobo_download_mode: Literal["redirect", "proxy"] = "redirect"
-    kobo_page_size: int = Field(default=20, ge=5, le=50)
-    # Rate limit por IP: N respuestas 404 dentro de la ventana bloquean esa IP (429).
-    kobo_max_failures: int = Field(default=20, ge=1)
-    kobo_failure_window_seconds: int = Field(default=600, ge=10)
-    kobo_sizes_cache_seconds: int = Field(default=300, ge=0)
+
+
+SIGNED_URL_MINUTES = 15
+PAGE_SIZE = 20
+# Rate limit por IP: MAX_FAILURES respuestas 404 dentro de la ventana bloquean esa IP (429).
+MAX_FAILURES = 20
+FAILURE_WINDOW_SECONDS = 600
 
 
 @lru_cache
@@ -100,16 +101,15 @@ def _client_ip(request: Request) -> str:
 
 
 def _is_blocked(ip: str, now: float) -> bool:
-    settings = get_kobo_settings()
     q = _failures.get(ip)
     if not q:
         return False
-    while q and now - q[0] > settings.kobo_failure_window_seconds:
+    while q and now - q[0] > FAILURE_WINDOW_SECONDS:
         q.popleft()
     if not q:
         _failures.pop(ip, None)
         return False
-    return len(q) >= settings.kobo_max_failures
+    return len(q) >= MAX_FAILURES
 
 
 def _record_failure(ip: str, now: float) -> None:
@@ -162,15 +162,11 @@ def _token_ok(token: str) -> bool:
 
 # --- Datos -----------------------------------------------------------------
 
-_sizes: TTLCache = TTLCache(maxsize=1, ttl=1)
+_sizes: TTLCache = TTLCache(maxsize=1, ttl=300)
 
 
 def _blob_sizes() -> dict[str, int]:
     """Tamaño de cada blob del bucket (el catálogo no lo guarda). Un solo listado, cacheado."""
-    global _sizes
-    ttl = get_kobo_settings().kobo_sizes_cache_seconds
-    if _sizes.ttl != ttl:
-        _sizes = TTLCache(maxsize=1, ttl=max(ttl, 1))
     if "all" not in _sizes:
         try:
             bucket = get_settings().gcs_bucket
@@ -230,7 +226,7 @@ def _parse_page(raw: str | None) -> int:
 
 
 def render_lista(grupos_todos: list[dict], letra: str, q: str, page: int) -> str:
-    size = get_kobo_settings().kobo_page_size
+    size = PAGE_SIZE
     sizes = _blob_sizes()
     por_id = {r["id"]: r for r in get_catalogo()}
 
@@ -311,5 +307,5 @@ def descargar(token: str, book_id: str) -> Response:
         if blob.size is not None:
             headers["Content-Length"] = str(blob.size)
         return StreamingResponse(stream_blob(libro["uri_gcs"]), media_type=content_type, headers=headers)
-    url = url_firmada(libro, get_kobo_settings().kobo_signed_url_minutes)
+    url = url_firmada(libro, SIGNED_URL_MINUTES)
     return RedirectResponse(url, status_code=302)

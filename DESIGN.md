@@ -119,7 +119,7 @@ Controls use 10px corners; popovers, pending cards and table cards use an 18px c
 - **Directories:** shared divided rows gain a surface background and orange name on hover. Author search ignores case and accents, hides empty letter groups and their index links, and announces matching counts or an explicit no-results message. Category names link directly to the filtered catalog.
 - **Contribution invitation:** preserve the handwritten “También puedes contribuir” note and curved arrow adjacent to “Subir archivo”, including its responsive direction.
 - **Godzilla dialog:** a small light-gray “¿Godzilla?” trigger opens the complete supplied meme. The image uses contain sizing inside the viewport; body scroll is locked. Escape, backdrop and close button dismiss it; closing restores the previous scroll position and trigger focus.
-- **Asset provenance:** `app/static/library-icon.jpg` is a byte copy of the user-supplied `app/icon/icon-master-01.jpg`. `app/static/godzilla.png` is a byte copy of the user-supplied meme from `/var/folders/my/kp0ljbs11vb8dwtswcszk3sr0000gn/T/codex-clipboard-3wX7Vv.png`. Preserve these originals rather than redrawing them.
+- **Asset provenance:** `app/static/godzilla.png` is a byte copy of the user-supplied meme from `/var/folders/my/kp0ljbs11vb8dwtswcszk3sr0000gn/T/codex-clipboard-3wX7Vv.png`. Preserve these originals rather than redrawing them.
 
 ## Do's and Don'ts
 

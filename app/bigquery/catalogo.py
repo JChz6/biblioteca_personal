@@ -1,5 +1,4 @@
 import time
-import uuid
 from datetime import datetime
 from functools import lru_cache
 from typing import Any
@@ -41,10 +40,6 @@ def get_bq_client() -> bigquery.Client:
     return bigquery.Client(credentials=get_credentials(), project=settings.gcp_project_id)
 
 
-def generar_id() -> str:
-    return uuid.uuid4().hex[:12]
-
-
 def _table_id() -> str:
     settings = get_settings()
     return f"{settings.gcp_project_id}.{settings.bq_dataset}.{settings.bq_table}"
@@ -56,13 +51,11 @@ def _fetch_all_from_bq() -> list[dict[str, Any]]:
     return [dict(r.items()) for r in rows]
 
 
-def get_catalogo(force_refresh: bool = False) -> list[dict[str, Any]]:
+def get_catalogo() -> list[dict[str, Any]]:
     global _cache
     settings = get_settings()
     if _cache.ttl != settings.catalog_cache_ttl_seconds:
         _cache = TTLCache(maxsize=1, ttl=settings.catalog_cache_ttl_seconds)
-    if force_refresh:
-        _cache.pop("all", None)
     if "all" not in _cache:
         _cache["all"] = _fetch_all_from_bq()
     return _cache["all"]

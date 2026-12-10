@@ -1,6 +1,6 @@
 # Biblioteca Personal
 
-App web para catalogar, subir, buscar y descargar los libros de la biblioteca personal, con aprobación de subidas de amigos autorizados. Reemplaza el flujo anterior (scripts `main.py`/`incremental.py` + Google Sheet).
+App web para catalogar, subir, buscar y descargar los libros de la biblioteca personal, con aprobación de subidas de amigos autorizados.
 
 ## Desarrollo local
 
@@ -85,7 +85,7 @@ El servicio `app` no publica ningún puerto al host — solo `cloudflared` lo al
 Servicio aparte de solo lectura (`app/kobo/main.py`, contenedor `kobo` en `docker-compose.yml`), pensado para el navegador del Kobo: HTML sin JavaScript ni imágenes, 20 obras por página, más recientes primero (igual que "Recientes" en la web), índice alfabético por título y búsqueda sin acentos. Incluye libros privados. Formatos listados: EPUB, KEPUB, PDF, CBZ, CBR, MOBI, TXT y RTF; el resto se oculta.
 
 - `GET /k/<KOBO_TOKEN>/` → lista (`?p=2`, `?l=A`, `?q=texto`).
-- `GET /k/<KOBO_TOKEN>/d/<id>` → 302 a una URL firmada V4 de GCS (`KOBO_SIGNED_URL_MINUTES`, 15 por defecto), con nombre de archivo ASCII y tipo forzados.
+- `GET /k/<KOBO_TOKEN>/d/<id>` → 302 a una URL firmada V4 de GCS de 15 minutos, con nombre de archivo ASCII y tipo forzados.
 - Todo lo demás → `404 Not Found` genérico. Solo GET/HEAD. 20 respuestas 404 en 10 minutos desde una IP la bloquean (429). El token se enmascara en los logs.
 
 **Despliegue:** `KOBO_TOKEN` en `.env` (`python3 -c "import secrets; print(secrets.token_urlsafe(32))"`, mínimo 43 caracteres) y `docker compose up -d --build kobo`. En el túnel de Cloudflare, ruta `kobo.<dominio>` → `http://biblioteca_personal-kobo-1:8000`. En Cloudflare: Browser Integrity Check desactivado para `kobo.` (el Kobo no resuelve retos JS), TLS mínimo 1.2 y una regla de rate limiting para ese hostname.
@@ -104,7 +104,3 @@ menu_item :main :Mis libros :nickel_browser :modal:https://kobo.<dominio>/k/<KOB
 - `Too Many Requests` → la IP quedó bloqueada; esperar 10 minutos o reiniciar `kobo`.
 - Descarga falla tras dejar la página abierta mucho rato → no debería pasar: la URL se firma al tocar el botón.
 - El libro no aparece → salir del navegador o sincronizar.
-
-## Scripts heredados
-
-`main.py`, `incremental.py`, `listar_formatos.py` y `organizar_libros.ipynb` quedan archivados como referencia histórica — el flujo web (`app/`) los reemplaza por completo.
