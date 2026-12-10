@@ -10,6 +10,9 @@ MAX_RESULTADOS = 20
 
 
 def require_token(request: Request) -> None:
+    # Solo para la red Docker interna: lo que entra por el túnel de Cloudflare trae esta cabecera.
+    if "cf-connecting-ip" in request.headers:
+        raise HTTPException(404, "Not Found")
     expected = get_settings().api_token.encode()
     scheme, _, token = request.headers.get("authorization", "").partition(" ")
     # Sin API_TOKEN la API está apagada: compare_digest(b"", b"") daría True.

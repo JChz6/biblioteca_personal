@@ -46,6 +46,11 @@ class ApiTests(unittest.TestCase):
             get_settings.cache_clear()
             self.assertEqual(self.c.get('/api/libros', headers={'Authorization': 'Bearer '}).status_code, 401)
 
+    def test_404_through_cloudflare_tunnel_even_with_valid_token(self):
+        headers = {**self.auth, 'Cf-Connecting-Ip': '203.0.113.9'}
+        self.assertEqual(self.c.get('/api/libros', headers=headers).status_code, 404)
+        self.assertEqual(self.c.get('/api/libros/b01', headers=headers).status_code, 404)
+
     def test_search_capped_at_20_and_groups_formats(self):
         r = self.c.get('/api/libros', headers=self.auth)
         self.assertEqual(r.status_code, 200)
