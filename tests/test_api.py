@@ -18,8 +18,8 @@ app = FastAPI()
 app.include_router(api.router)
 
 
-def row(id, titulo, ext='.epub'):
-    return {'id': id, 'nuevo_titulo': titulo, 'autor': 'Autor', 'extension': ext, 'privado': False,
+def row(id, titulo, ext='.epub', categoria='Arte'):
+    return {'id': id, 'nuevo_titulo': titulo, 'autor': 'Autor', 'extension': ext, 'privado': False, 'categoria': categoria,
             'uri_gcs': f'gs://biblioteca_personal/x/{id}{ext}', 'fecha_modificacion': datetime(2025, 1, 1)}
 
 
@@ -57,6 +57,12 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(len(r.json()), 20)
         r = self.c.get('/api/libros?q=libro 00', headers=self.auth)
         self.assertEqual(r.json(), [{'titulo': 'Libro 00', 'autor': 'Autor', 'formatos': {'epub': 'b00', 'pdf': 'b00pdf'}}])
+
+    def test_category_filter_raises_cap_to_300(self):
+        self.rows += [row(f'p{i:03}', f'Psico {i:03}', categoria='Psicología') for i in range(301)]
+        libros = self.c.get('/api/libros?categoria=psicologia', headers=self.auth).json()
+        self.assertEqual(len(libros), 300)
+        self.assertTrue(all(l['titulo'].startswith('Psico') for l in libros))
 
     def test_detail_with_signed_url_and_404(self):
         r = self.c.get('/api/libros/b01', headers=self.auth)

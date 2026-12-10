@@ -1,5 +1,6 @@
 """API JSON de solo lectura para Sofi (asistente en Telegram). Auth: Authorization: Bearer <API_TOKEN>."""
 import hmac
+from collections import Counter
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 
@@ -7,6 +8,7 @@ from app.config import get_settings
 from app.descargas import buscar_obras, extension, libro_descargable, url_firmada
 
 MAX_RESULTADOS = 20
+MAX_POR_CATEGORIA = 300  # una estantería entera, para que Sofi razone por tema
 
 
 def require_token(request: Request) -> None:
@@ -23,12 +25,19 @@ def require_token(request: Request) -> None:
 router = APIRouter(prefix="/api", dependencies=[Depends(require_token)])
 
 
+@router.get("/categorias")
+def categorias() -> dict[str, int]:
+    """Obras descargables por categoría, de más a menos."""
+    return dict(Counter(g["categoria"] for g in buscar_obras("") if g.get("categoria")).most_common())
+
+
 @router.get("/libros")
-def buscar(q: str = "") -> list[dict]:
+def buscar(q: str = "", categoria: str = "") -> list[dict]:
+    limite = MAX_POR_CATEGORIA if categoria else MAX_RESULTADOS
     return [
         {"titulo": g.get("nuevo_titulo"), "autor": g.get("autor"),
          "formatos": {f["extension"].lower(): f["id"] for f in g["formatos"]}}
-        for g in buscar_obras(q.strip()[:100])[:MAX_RESULTADOS]
+        for g in buscar_obras(q.strip()[:100], categoria.strip())[:limite]
     ]
 
 

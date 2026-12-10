@@ -44,10 +44,12 @@ def content_disposition(libro: dict) -> str:
     return f'attachment; filename="{ascii_filename(libro)}"'
 
 
-def buscar_obras(q: str) -> list[dict[str, Any]]:
+def buscar_obras(q: str, categoria: str = "") -> list[dict[str, Any]]:
     """Obras con al menos un formato descargable, más recientes primero (igual que "Recientes" en la web)."""
     rows = listar_catalogo(incluir_privados=True)
     rows = [r for r in rows if r.get("uri_gcs") and extension(r) in CONTENT_TYPES]
+    if categoria:
+        rows = [r for r in rows if fold(r.get("categoria")) == fold(categoria)]
     if q:
         # Sin acentos ni mayúsculas: escribir "á" en el teclado del Kobo es lento.
         needle = fold(q)
