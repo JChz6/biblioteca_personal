@@ -2,6 +2,13 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## Menos es más
+
+Regla general de todos los desarrollos: lo mínimo indispensable para que funcione con calidad.
+- Nada de código, opciones ni scripts "por si acaso". Lo que ya no se usa se borra (git lo guarda); los scripts de un solo uso, tras ejecutarse.
+- Tests solo donde un fallo costaría caro (en esta app: acceso no autorizado, token/OAuth/CSRF, subidas maliciosas, pérdida de libros o del catálogo). Un test por comportamiento, sin variantes del mismo caso.
+- Ante dos soluciones que funcionan, la más corta.
+
 ## What this is
 
 A personal collection of standalone Python scripts for cataloging a personal ebook library, syncing files to Google Cloud Storage, and maintaining a searchable catalog in BigQuery. There is no package structure, test suite, linter config, or dependency manifest — each script is self-contained and run directly.
